@@ -62,6 +62,7 @@ import {
 } from './state.ts';
 import { ensurePairingCode, findGameByCode, findPlayerByToken, GameError, resolveTv } from './engine.ts';
 import { hashToken, isPlausibleToken } from '#lib/server/auth/crypto.ts';
+import { gameVotes } from '#lib/server/content/index.ts';
 
 // --- Shared game model -------------------------------------------------------------------------
 
@@ -83,6 +84,11 @@ interface GameModel {
 	phase: PhaseState;
 	/** The running round's guess map start view (round phase only). Player snapshots only. */
 	startView: MapStartView | null;
+	/**
+	 * Playlist votes by player id (true = up), finished phase only; null when the game has no
+	 * playlist (nothing to vote for). Player snapshots take only the caller's own entry.
+	 */
+	votes: Map<string, boolean> | null;
 }
 
 export function joinUrl(joinCode: string): string {
@@ -237,6 +243,7 @@ async function loadModelIn(ex: Executor, gameId: string): Promise<GameModel | nu
 
 	const guessesByPlayer = new Map<string, OwnGuess>();
 	let startView: MapStartView | null = null;
+	let votes: Map<string, boolean> | null = null;
 	let phase: PhaseState;
 	switch (g.phase) {
 		case 'lobby':
@@ -327,6 +334,7 @@ async function loadModelIn(ex: Executor, gameId: string): Promise<GameModel | nu
 				...(teams ? { winnerTeams: g.winnerTeams } : {}),
 				endedEarly: g.endedEarly
 			};
+			if (g.playlistId) votes = await gameVotes(g.id, ex);
 			break;
 		}
 	}
@@ -342,7 +350,8 @@ async function loadModelIn(ex: Executor, gameId: string): Promise<GameModel | nu
 		tv: { paired: tvs.length > 0, connected: tvs.some((t) => isPresent(gameId, `tv:${t.id}`)) },
 		current,
 		phase,
-		startView
+		startView,
+		votes
 	};
 }
 
@@ -459,6 +468,12 @@ export async function buildPlayerStateForGame(
 		case 'reveal':
 		case 'standings':
 			return { ...base, ...phase, myResult: ownResult(phase.result, m, me) };
+		case 'finished': {
+			// The caller's own vote only.
+			const mine = m.votes?.get(me.id);
+			const myVote = mine === undefined ? null : mine ? 'up' : 'down';
+			return { ...base, ...phase, canVote: m.votes !== null, myVote };
+		}
 		default:
 			return { ...base, ...phase };
 	}

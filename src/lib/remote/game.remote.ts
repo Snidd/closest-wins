@@ -39,6 +39,7 @@ import {
 	StartRoundSchema,
 	UpdateGuessSchema,
 	UuidSchema,
+	VotePlaylistSchema,
 	type GameHistoryDetail,
 	type GameHistoryItem,
 	type HostSnapshot,
@@ -179,6 +180,12 @@ export const updateGuess = command(UpdateGuessSchema, async (input): Promise<voi
 export const lockIn = command(LockInSchema, async (input): Promise<void> => {
 	const p = await requirePlayer(input.gameId);
 	await run(() => engine.lockIn(p, input));
+});
+
+/** Thumbs up / down for the finished game's playlist (player cookie). Changeable; 409 before the end. */
+export const votePlaylist = command(VotePlaylistSchema, async (input): Promise<void> => {
+	const p = await requirePlayer(input.gameId);
+	await run(() => engine.votePlaylist(p, input));
 });
 
 // --- TV ------------------------------------------------------------------------------------------

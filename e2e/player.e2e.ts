@@ -276,6 +276,28 @@ test('standings and finished screens: own row, next step, winner, placement', as
 	await expect(page.getByTestId('finish-title')).toHaveText(`${rival.nickname} wins!`);
 	await expect(page.getByTestId('my-place')).toHaveText('You finished 2nd of 2');
 	await expect(page.getByRole('link', { name: 'Back to start' })).toHaveAttribute('href', '/');
+
+	// Thumbs up / down for the playlist: one changeable vote, kept across a reload.
+	const vote = page.getByTestId('finished-screen').getByTestId('playlist-vote');
+	await expect(vote).toContainText('Did you like the playlist “Around the world”?');
+	const up = vote.getByTestId('vote-up');
+	const down = vote.getByTestId('vote-down');
+	await expect(up).toHaveAccessibleName('Thumbs up');
+	await expect(up).toHaveAttribute('aria-pressed', 'false');
+	await up.tap();
+	await expect(up).toHaveAttribute('aria-pressed', 'true');
+	await expect(vote).toContainText('Thanks for your vote!');
+	const votes = () => db()<{ up: boolean }[]>`select up from playlist_vote where player_id = ${me}`;
+	await expect.poll(async () => (await votes()).map((v) => v.up)).toEqual([true]);
+
+	await page.reload();
+	await page.locator('html[data-hydrated="true"]').waitFor();
+	await expect(up).toHaveAttribute('aria-pressed', 'true');
+	await expect(down).toHaveAttribute('aria-pressed', 'false');
+	await down.tap();
+	await expect(down).toHaveAttribute('aria-pressed', 'true');
+	await expect(up).toHaveAttribute('aria-pressed', 'false');
+	await expect.poll(async () => (await votes()).map((v) => v.up)).toEqual([false]);
 });
 
 test('sudden death: stakes are visible to the tied players', async ({ browser }) => {

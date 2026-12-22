@@ -46,11 +46,13 @@ import {
 	type JoinGameInput,
 	type JoinGameResult,
 	type LockInInput,
-	type UpdateGuessInput
+	type UpdateGuessInput,
+	type VotePlaylistInput
 } from '#lib/game/types.ts';
 import { normalizeLatLng } from '#lib/geo.ts';
 import { nextPlayerColor } from '#lib/ui/colors.ts';
 import { hashToken, isPlausibleToken, mintToken } from '#lib/server/auth/crypto.ts';
+import { ContentError, setPlaylistVote } from '#lib/server/content/index.ts';
 import { invalidateGame, notifyGame } from './events.ts';
 import { connectedPlayerIds, onPresenceChange } from './presence.ts';
 import { currentWinners, currentWinnerTeams, pickRandom, pickRoundLocations, scoreRound, teamMembers } from './rules.ts';
@@ -1012,6 +1014,29 @@ export async function lockIn(p: Player, input: LockInInput): Promise<void> {
 		// The lock-in itself succeeded; the timer still ends the round.
 		console.error('[engine] early-finish check failed', e);
 	}
+}
+
+/** Thumbs up / down for the finished game's playlist (read here, never taken from the client). */
+export async function votePlaylist(p: Player, input: VotePlaylistInput): Promise<void> {
+	if (p.gameId !== input.gameId) throw new GameError('NOT_FOUND', 'Game not found');
+	try {
+		await db.transaction(async (tx) => {
+			const [g] = await tx.select().from(game).where(eq(game.id, input.gameId)).for('share');
+			if (!g) throw new GameError('NOT_FOUND', 'Game not found');
+			const [fresh] = await tx.select().from(player).where(eq(player.id, p.id));
+			if (!fresh || fresh.kicked) throw new GameError('KICKED', 'Removed from this game');
+			if (g.phase !== 'finished') throw new GameError('WRONG_PHASE', 'The game is not finished');
+			if (!g.playlistId) throw new GameError('NOT_FOUND', 'The playlist no longer exists');
+			await setPlaylistVote(
+				{ playerId: p.id, gameId: g.id, playlistId: g.playlistId, up: input.vote === 'up' },
+				tx
+			);
+		});
+	} catch (e) {
+		if (e instanceof ContentError && e.code === 'NOT_FOUND') throw new GameError('NOT_FOUND', e.message);
+		throw e;
+	}
+	notifyGame(input.gameId);
 }
 
 // --- TVs ---------------------------------------------------------------------------------------

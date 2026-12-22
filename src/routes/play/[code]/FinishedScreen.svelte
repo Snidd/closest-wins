@@ -5,11 +5,14 @@
 <script lang="ts">
 	import { useLocale, useT } from '#lib/i18n/context.ts';
 	import { gameTeamName } from '#lib/game/teams.ts';
+	import { localized } from '#lib/i18n/localized.ts';
 	import { player } from '#lib/i18n/player.ts';
+	import { votePlaylist } from '#lib/remote/game.remote.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Shell from './Shell.svelte';
 	import StandingsTable from './StandingsTable.svelte';
 	import Pin from './Pin.svelte';
+	import { errorMessage } from './play.svelte.ts';
 	import type { Snap } from './types.ts';
 
 	let { s }: { s: Snap<'finished'> } = $props();
@@ -30,6 +33,28 @@
 		s.players.find((p) => p.id === id)?.color ?? s.standings.find((r) => r.playerId === id)?.color ?? '#888888';
 	const myRow = $derived(s.standings.find((r) => r.playerId === s.me.id));
 	const kind = $derived((teamGame ? winnerTeams : winners).length === 0 ? 'nobody' : iWon ? 'me' : 'other');
+
+	// Playlist vote: the tapped choice shows at once; the snapshot's `myVote` takes over again
+	// once it changes (or the call fails).
+	let pendingVote = $state<'up' | 'down' | null>(null);
+	let voteError = $state('');
+	const savedVote = $derived(s.myVote);
+	const myVote = $derived(pendingVote ?? savedVote);
+	$effect(() => {
+		void savedVote;
+		pendingVote = null;
+	});
+
+	async function vote(choice: 'up' | 'down') {
+		pendingVote = choice;
+		voteError = '';
+		try {
+			await votePlaylist({ gameId: s.game.id, vote: choice });
+		} catch (e) {
+			pendingVote = null;
+			voteError = errorMessage(e) || t().voteFailed;
+		}
+	}
 
 	let mounted = $state(false);
 	$effect(() => {
@@ -104,6 +129,45 @@
 		{#if s.endedEarly}<p class="muted small">{t().endedEarly}</p>{/if}
 	</section>
 
+	{#if s.canVote}
+		<section class="vote" data-testid="playlist-vote">
+			<p class="question">{t().likedPlaylist(localized(s.game.playlistName, 'name', locale()))}</p>
+			<div class="thumbs">
+				<button
+					type="button"
+					data-testid="vote-up"
+					aria-pressed={myVote === 'up'}
+					aria-label={t().thumbsUp}
+					onclick={() => vote('up')}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true"
+						><path d="M7 10v11H3V10z" /><path
+							d="M7 10l4-8a2.5 2.5 0 0 1 2.5 2.5V8h5.6a2 2 0 0 1 2 2.3l-1.4 9A2 2 0 0 1 17.7 21H7"
+						/></svg
+					>
+				</button>
+				<button
+					type="button"
+					data-testid="vote-down"
+					aria-pressed={myVote === 'down'}
+					aria-label={t().thumbsDown}
+					onclick={() => vote('down')}
+				>
+					<svg class="down" viewBox="0 0 24 24" aria-hidden="true"
+						><path d="M7 10v11H3V10z" /><path
+							d="M7 10l4-8a2.5 2.5 0 0 1 2.5 2.5V8h5.6a2 2 0 0 1 2 2.3l-1.4 9A2 2 0 0 1 17.7 21H7"
+						/></svg
+					>
+				</button>
+			</div>
+			{#if voteError}
+				<p class="vote-error" role="alert">{voteError}</p>
+			{:else if myVote}
+				<p class="muted small" role="status">{t().voteThanks}</p>
+			{/if}
+		</section>
+	{/if}
+
 	<StandingsTable
 		rows={s.standings}
 		meId={s.me.id}
@@ -169,6 +233,56 @@
 		font-size: var(--text-lg);
 	}
 	.small {
+		font-size: var(--text-sm);
+	}
+	.vote {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-lg);
+		background: var(--color-surface);
+		box-shadow: var(--shadow-sm);
+		text-align: center;
+	}
+	.question {
+		font-weight: var(--weight-bold);
+		overflow-wrap: anywhere;
+	}
+	.thumbs {
+		display: flex;
+		gap: var(--space-3);
+	}
+	.thumbs button {
+		display: grid;
+		place-items: center;
+		width: 3.5rem;
+		height: 3.5rem;
+		border: 2px solid var(--color-border);
+		border-radius: var(--radius-pill);
+		background: var(--color-surface);
+		color: var(--color-text);
+		cursor: pointer;
+	}
+	.thumbs button[aria-pressed='true'] {
+		border-color: var(--color-primary);
+		background: var(--color-primary);
+		color: var(--color-primary-contrast);
+	}
+	.thumbs svg {
+		width: 1.6rem;
+		height: 1.6rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linejoin: round;
+	}
+	.thumbs svg.down {
+		transform: rotate(180deg);
+	}
+	.vote-error {
+		color: var(--color-danger);
 		font-size: var(--text-sm);
 	}
 	.thanks {

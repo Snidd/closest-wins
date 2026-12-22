@@ -415,7 +415,12 @@ export type PlayerPhase =
 	  })
 	| (RevealState & { myResult: OwnResult | null })
 	| (StandingsState & { myResult: OwnResult | null })
-	| FinishedState;
+	| (FinishedState & {
+			/** The game still has a playlist, so the phone offers thumbs up / down. */
+			canVote: boolean;
+			/** This player's own vote for the game's playlist. */
+			myVote: 'up' | 'down' | null;
+	  });
 
 export type PlayerSnapshot = SnapshotCommon & {
 	role: 'player';
@@ -552,6 +557,9 @@ const GuessFields = {
 export const UpdateGuessSchema = v.object(GuessFields);
 export const LockInSchema = v.object(GuessFields);
 
+/** `votePlaylist`: thumbs up / down for the playlist of the player's finished game. */
+export const VotePlaylistSchema = v.object({ gameId: UuidSchema, vote: v.picklist(['up', 'down']) });
+
 /** `createGame` (admin). Booleans are optional so the schema also works for a remote `form`. */
 export const CreateGameSchema = v.object({
 	playlistId: UuidSchema,
@@ -623,6 +631,7 @@ export const KickPlayerSchema = v.object({ gameId: UuidSchema, playerId: UuidSch
 export type JoinGameInput = v.InferOutput<typeof JoinGameSchema>;
 export type UpdateGuessInput = v.InferOutput<typeof UpdateGuessSchema>;
 export type LockInInput = v.InferOutput<typeof LockInSchema>;
+export type VotePlaylistInput = v.InferOutput<typeof VotePlaylistSchema>;
 export type CreateGameInput = v.InferOutput<typeof CreateGameSchema>;
 export type PairTvInput = v.InferOutput<typeof PairTvSchema>;
 export type GameIdInput = v.InferOutput<typeof GameIdSchema>;
