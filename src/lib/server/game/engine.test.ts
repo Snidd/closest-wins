@@ -37,6 +37,7 @@ import {
 	startEngine,
 	startRound as engineStartRound,
 	updateGuess,
+	votePlaylist,
 	DISCONNECT_GRACE_MS,
 	RETRY_BASE_MS,
 	ROUND_END_GRACE_MS,
@@ -47,6 +48,7 @@ import { getGameHistory, listGames } from './history.ts';
 import { enterPresence } from './presence.ts';
 import { subscribeGame } from './events.ts';
 import { haversineKm } from './rules.ts';
+import { deletePlaylist } from '#lib/server/content/index.ts';
 import { addPhoto, createFixture, type Fixture, type FixtureLocation } from './testkit.ts';
 
 let fx: Fixture;
@@ -898,6 +900,56 @@ describe('endGame', () => {
 		const detail = await getGameHistory(mid.gameId);
 		expect(detail.endedEarly).toBe(true);
 		expect(detail.rounds.map((r) => r.winnerPlayerIds)).toEqual([[a.playerId], []]);
+	});
+});
+
+describe('playlist votes', () => {
+	async function finishedView(gameId: string, token: string) {
+		const s = await buildPlayerStateForGame(gameId, token);
+		if (!('phase' in s) || s.phase !== 'finished') throw new Error('expected finished');
+		return s;
+	}
+
+	it('only in a finished game, never by a kicked player', async () => {
+		const { gameId, joinCode } = await newGame(2);
+		const a = await join(joinCode, 'Early');
+		const gone = await join(joinCode, 'Gone');
+		await expectGameError(votePlaylist(a.player, { gameId, vote: 'up' }), 'WRONG_PHASE');
+		await startRound(gameId);
+		await expectGameError(votePlaylist(a.player, { gameId, vote: 'up' }), 'WRONG_PHASE');
+		await kickPlayer(gameId, gone.playerId);
+		await endGame(gameId);
+		await expectGameError(votePlaylist(gone.player, { gameId, vote: 'up' }), 'KICKED');
+		const other = await newGame(1);
+		await expectGameError(votePlaylist(a.player, { gameId: other.gameId, vote: 'up' }), 'NOT_FOUND');
+	});
+
+	it('shows each player only their own vote, and a vote can be changed', async () => {
+		const { gameId, joinCode } = await newGame(1);
+		const a = await join(joinCode, 'Voter');
+		const b = await join(joinCode, 'Quiet');
+		await endGame(gameId);
+		expect(await finishedView(gameId, a.token)).toMatchObject({ canVote: true, myVote: null });
+
+		await votePlaylist(a.player, { gameId, vote: 'up' });
+		expect(await finishedView(gameId, a.token)).toMatchObject({ canVote: true, myVote: 'up' });
+		expect(await finishedView(gameId, b.token)).toMatchObject({ canVote: true, myVote: null });
+
+		await votePlaylist(a.player, { gameId, vote: 'down' });
+		expect(await finishedView(gameId, a.token)).toMatchObject({ myVote: 'down' });
+
+		const host = await buildHostSnapshot(gameId);
+		expect(host).not.toHaveProperty('myVote');
+		expect(host).not.toHaveProperty('canVote');
+	});
+
+	it('is NOT_FOUND once the playlist was deleted, and the phone no longer offers it', async () => {
+		const { gameId, joinCode } = await newGame(1);
+		const a = await join(joinCode, 'Late voter');
+		await endGame(gameId);
+		await deletePlaylist(fx.playlistId);
+		await expectGameError(votePlaylist(a.player, { gameId, vote: 'up' }), 'NOT_FOUND');
+		expect(await finishedView(gameId, a.token)).toMatchObject({ canVote: false, myVote: null });
 	});
 });
 

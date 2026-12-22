@@ -46,7 +46,10 @@ closest to the real point wins the round.
 5. **Round end.** The round ends when the timer hits zero or when every connected player has
    locked in.
 6. **Reveal** on the TV (see below), then the host advances to the next round.
-7. **Game end.** Final standings on the TV, with sudden death if needed.
+7. **Game end.** Final standings on the TV, with sudden death if needed. Each phone then asks
+   whether the player liked the playlist, with thumbs up and thumbs down. A player has one vote
+   per game, can change it (it stays after a reload) and sees only their own vote. Nothing is
+   asked when the game's playlist has been deleted.
 
 ### Guessing rules
 
@@ -111,7 +114,9 @@ the answer **(assumed)**.
   text (at least one of them), and an optional fact text for the reveal. For large targets
   (a country, a lake) the author picks a representative point.
 - **Playlist:** a name, an ordered list of locations and a default round timer. A location can
-  appear in many playlists.
+  appear in many playlists. The host's playlist picker and the admin playlist list show each
+  playlist's share of thumbs up from players ("85% liked (12 votes)") and list the best rated
+  first; playlists without votes come last. Deleting a playlist deletes its votes.
 - **Photos:** uploaded in the admin UI or imported from a URL (the route the MCP server uses).
   The server downloads the image, strips EXIF/GPS data, resizes to a few WebP sizes and stores
   them on a mounted disk volume. Source and attribution are recorded with each photo. Nothing

@@ -18,6 +18,7 @@
 		TIMER_MIN_SECONDS
 	} from '#lib/game/types.ts';
 	import { teamName } from '#lib/game/teams.ts';
+	import { upvotePercent } from '#lib/content/rating.ts';
 	import type { PlaylistSummary } from '#lib/server/content/index.ts';
 	import { localized, type Locale } from '#lib/i18n/index.ts';
 	import { useLocale, useT } from '#lib/i18n/context.ts';
@@ -178,6 +179,9 @@
 						<span class="pl-name">{name(p)}</span>
 						<span class="pl-meta">
 							{empty ? t().noLocations : `${t().locationsCount(p.locationCount)} · ${t().secondsPerRoundShort(p.defaultTimerSeconds)}`}
+							{#if upvotePercent(p) !== null}
+								· <span data-testid="playlist-rating">{t().rating(upvotePercent(p)!, p.upVotes + p.downVotes)}</span>
+							{/if}
 						</span>
 						{#if isSelected && p.missingTranslationCount > 0}
 							<span class="pl-warn" data-testid="translation-warning">

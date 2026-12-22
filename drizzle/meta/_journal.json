@@ -22,6 +22,13 @@
       "when": 1795006693705,
       "tag": "0002_start_view",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797949749445,
+      "tag": "0003_playlist_votes",
+      "breakpoints": true
     }
   ]
 }

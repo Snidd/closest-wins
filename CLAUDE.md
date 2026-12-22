@@ -15,8 +15,8 @@ Read `INTEND.md` (product + rules) and the approved plan before changing behavio
    (`PlayerPhase` round variant, not `ActiveRound`), read from its own columns by the narrow
    `startViews()` select in `library.ts`, never derived from the answer.
 2. **All content reads/writes go through `src/lib/server/content/`** (locations, playlists,
-   photos). Admin remote functions and MCP tools both call it; validation lives once in
-   `src/lib/content/schemas.ts`. Nothing else touches those tables, with one exception:
+   playlist votes, photos). Admin remote functions and MCP tools both call it; validation lives
+   once in `src/lib/content/schemas.ts`. Nothing else touches those tables, with one exception:
    `src/lib/server/game/library.ts` holds the engine's narrow read-only selects (`clues()` never
    reads coordinates, name or fact; `targets()` only runs for ended rounds), because the
    content functions return whole rows including the answer.
@@ -107,7 +107,7 @@ src/lib/server/db/            drizzle schema + client (postgres.js)
 src/lib/server/auth/          password check, signed admin cookie, rate limit, player/TV tokens
 src/lib/server/game/          engine.ts (state machine) · rules.ts (pure) · views.ts (snapshots)
                               events.ts (per-game change notification) · presence.ts (connected)
-src/lib/server/content/       the only access to locations/playlists/photos
+src/lib/server/content/       the only access to locations/playlists/playlist votes/photos
 src/lib/server/media/         image download (SSRF guard), sharp pipeline, file store
 src/lib/server/mcp/           MCP tools over content/
 src/lib/server/files/         DATA_DIR paths + Range-capable file responses
