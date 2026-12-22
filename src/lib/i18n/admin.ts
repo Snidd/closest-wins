@@ -146,6 +146,9 @@ export const admin = defineDict({
 		colLocations: 'Locations',
 		colMissing: 'Missing translations',
 		colTimer: 'Timer',
+		colRating: 'Rating',
+		/** Players' thumbs up share of a playlist, with the number of votes. */
+		rating: (percent: number, votes: number) => `${percent}% liked (${votes === 1 ? '1 vote' : `${votes} votes`})`,
 		timerSeconds: (s: number) => `${s} s`,
 		editPlaylist: 'Edit playlist',
 		defaultTimer: 'Default timer (seconds)',
@@ -347,6 +350,8 @@ export const admin = defineDict({
 		colLocations: 'Platser',
 		colMissing: 'Saknade översättningar',
 		colTimer: 'Timer',
+		colRating: 'Betyg',
+		rating: (percent, votes) => `${percent} % gillade (${votes === 1 ? '1 röst' : `${votes} röster`})`,
 		timerSeconds: (s) => `${s} s`,
 		editPlaylist: 'Redigera spellista',
 		defaultTimer: 'Standardtimer (sekunder)',

@@ -5,6 +5,7 @@
 	import { admin } from '#lib/i18n/admin.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { localized } from '#lib/i18n/localized.ts';
+	import { upvotePercent } from '#lib/content/rating.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeader from '../_components/PageHeader.svelte';
 	import EmptyState from '../_components/EmptyState.svelte';
@@ -47,6 +48,7 @@
 					<th scope="col" class="num">{t().colLocations}</th>
 					<th scope="col">{t().colMissing}</th>
 					<th scope="col" class="num">{t().colTimer}</th>
+					<th scope="col">{t().colRating}</th>
 					<th scope="col" class="date">{t().updated}</th>
 				</tr>
 			</thead>
@@ -71,6 +73,13 @@
 							{/if}
 						</td>
 						<td class="num">{t().timerSeconds(p.defaultTimerSeconds)}</td>
+						<td data-testid="playlist-rating">
+							{#if upvotePercent(p) === null}
+								<span class="muted">–</span>
+							{:else}
+								{t().rating(upvotePercent(p)!, p.upVotes + p.downVotes)}
+							{/if}
+						</td>
 						<td class="date muted">{formatDate(p.updatedAt, locale())}</td>
 					</tr>
 				{/each}

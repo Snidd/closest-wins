@@ -29,6 +29,8 @@ export const host = defineDict({
 		locationsCount: (n: number) => (n === 1 ? '1 location' : `${n} locations`),
 		noLocations: 'No locations yet',
 		secondsPerRoundShort: (s: number) => `${s} s per round`,
+		/** Players' thumbs up share of a playlist, with the number of votes. */
+		rating: (percent: number, votes: number) => `${percent}% liked (${votes === 1 ? '1 vote' : `${votes} votes`})`,
 		missingTranslations: (n: number, lang: string) =>
 			n === 1
 				? `1 location has no ${lang} text yet. The TV shows the other language for it.`
@@ -221,6 +223,7 @@ export const host = defineDict({
 		locationsCount: (n) => (n === 1 ? '1 plats' : `${n} platser`),
 		noLocations: 'Inga platser än',
 		secondsPerRoundShort: (s) => `${s} s per runda`,
+		rating: (percent, votes) => `${percent} % gillade (${votes === 1 ? '1 röst' : `${votes} röster`})`,
 		missingTranslations: (n, lang) =>
 			n === 1
 				? `1 plats saknar text på ${lang}. Tv:n visar det andra språket för den.`

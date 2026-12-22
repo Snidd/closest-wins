@@ -10,7 +10,7 @@
  *   (`e.status`, `e.body.message`).
  */
 import { error, invalid } from '@sveltejs/kit';
-import { command, form, query } from '$app/server';
+import { command, form, getRequestEvent, query } from '$app/server';
 import * as v from 'valibot';
 import {
 	AttachPhotoSchema,
@@ -24,6 +24,7 @@ import {
 	SetPlaylistItemsSchema,
 	UploadPhotoSchema
 } from '#lib/content/schemas.ts';
+import { sortPlaylistsByRating } from '#lib/content/rating.ts';
 import { requireAdmin } from '#lib/server/auth/index.ts';
 import type { Location, Photo, Playlist } from '#lib/server/db/schema.ts';
 import * as content from '#lib/server/content/index.ts';
@@ -107,9 +108,11 @@ export const deleteLocation = command(IdSchema, async ({ id }): Promise<void> =>
 
 // --- Playlists -----------------------------------------------------------------------------------
 
+/** Best rated first (`sortPlaylistsByRating`); `content.listPlaylists()` keeps its own order. */
 export const listPlaylists = query(async (): Promise<PlaylistSummary[]> => {
 	requireAdmin();
-	return run(() => content.listPlaylists());
+	const list = await run(() => content.listPlaylists());
+	return sortPlaylistsByRating(list, getRequestEvent().locals.locale);
 });
 
 export const getPlaylist = query(Uuid, async (id): Promise<PlaylistWithItems | null> => {
