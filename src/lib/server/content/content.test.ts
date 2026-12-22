@@ -12,7 +12,7 @@ import * as v from 'valibot';
 import { afterAll, describe, expect, it } from 'vitest';
 import { LocationInputSchema, LocationPatchSchema, type LocationInput } from '#lib/content/schemas.ts';
 import { client, db } from '#lib/server/db/index.ts';
-import { game, gameRound, location, photo, playlist } from '#lib/server/db/schema.ts';
+import { game, gameRound, location, photo, player, playlist, playlistVote } from '#lib/server/db/schema.ts';
 import { mediaDir } from '../files/paths.ts';
 import {
 	attachPhoto,
@@ -26,6 +26,7 @@ import {
 	deletePlaylist,
 	getLocation,
 	getPhoto,
+	gameVotes,
 	getPlaylist,
 	importPhotoFromUrl,
 	listLocations,
@@ -35,6 +36,7 @@ import {
 	addPlaylistItems,
 	removePlaylistItems,
 	setPlaylistItems,
+	setPlaylistVote,
 	toPhotoView,
 	updateLocation,
 	updatePlaylist,
@@ -451,6 +453,66 @@ describe('photos', () => {
 		);
 		await expectCode(
 			importPhotoFromUrl({ url: 'https://example.com/x.png', locationId: randomUUID(), attribution: null, sourceUrl: null }),
+			'NOT_FOUND'
+		);
+	});
+});
+
+describe('playlist votes', () => {
+	/** A finished game of `playlistId` with `n` players. */
+	async function finishedGame(playlistId: string, n: number) {
+		const [g] = await db
+			.insert(game)
+			.values({ joinCode: 'ZZZZ', playlistId, language: 'en', timerSeconds: 30, roundCount: 1, selection: 'first', phase: 'finished' })
+			.returning();
+		created.games.add(g!.id);
+		const players = await db
+			.insert(player)
+			.values(
+				Array.from({ length: n }, (_, i) => ({
+					gameId: g!.id,
+					nickname: `${TAG}${i}`,
+					color: '#123456',
+					tokenHash: randomUUID()
+				}))
+			)
+			.returning();
+		return { gameId: g!.id, playerIds: players.map((p) => p.id) };
+	}
+
+	it('counts up and down votes, and a second vote changes the first', async () => {
+		const pl = await createPlaylist({ nameSv: null, nameEn: `${TAG} Votes`, defaultTimerSeconds: 30 });
+		created.playlists.add(pl.id);
+		const { gameId, playerIds } = await finishedGame(pl.id, 3);
+		const [a, b, c] = playerIds as [string, string, string];
+		await setPlaylistVote({ playerId: a, gameId, playlistId: pl.id, up: true });
+		await setPlaylistVote({ playerId: b, gameId, playlistId: pl.id, up: true });
+		await setPlaylistVote({ playerId: c, gameId, playlistId: pl.id, up: false });
+		let summary = (await listPlaylists()).find((p) => p.id === pl.id)!;
+		expect([summary.upVotes, summary.downVotes]).toEqual([2, 1]);
+
+		await setPlaylistVote({ playerId: b, gameId, playlistId: pl.id, up: false });
+		summary = (await listPlaylists()).find((p) => p.id === pl.id)!;
+		expect([summary.upVotes, summary.downVotes]).toEqual([1, 2]);
+		expect(await gameVotes(gameId)).toEqual(
+			new Map([
+				[a, true],
+				[b, false],
+				[c, false]
+			])
+		);
+	});
+
+	it('deleting the playlist deletes its votes; voting for a deleted playlist is NOT_FOUND', async () => {
+		const pl = await createPlaylist({ nameSv: null, nameEn: `${TAG} Gone`, defaultTimerSeconds: 30 });
+		created.playlists.add(pl.id);
+		const { gameId, playerIds } = await finishedGame(pl.id, 2);
+		await setPlaylistVote({ playerId: playerIds[0]!, gameId, playlistId: pl.id, up: true });
+		await deletePlaylist(pl.id);
+		const left = await db.select().from(playlistVote).where(eq(playlistVote.playlistId, pl.id));
+		expect(left).toEqual([]);
+		await expectCode(
+			setPlaylistVote({ playerId: playerIds[1]!, gameId, playlistId: pl.id, up: true }),
 			'NOT_FOUND'
 		);
 	});

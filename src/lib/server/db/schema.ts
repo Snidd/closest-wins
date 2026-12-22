@@ -323,6 +323,33 @@ export const guess = pgTable(
 	]
 );
 
+/**
+ * A player's thumbs up / down for the game's playlist, given on the finished screen. One per
+ * player (and so per game); changing it updates the row.
+ */
+export const playlistVote = pgTable(
+	'playlist_vote',
+	{
+		playerId: uuid('player_id')
+			.primaryKey()
+			.references(() => player.id, { onDelete: 'cascade' }),
+		gameId: uuid('game_id')
+			.notNull()
+			.references(() => game.id, { onDelete: 'cascade' }),
+		playlistId: uuid('playlist_id')
+			.notNull()
+			.references(() => playlist.id, { onDelete: 'cascade' }),
+		/** True = thumbs up. */
+		up: boolean('up').notNull(),
+		createdAt: createdAt(),
+		updatedAt: updatedAt()
+	},
+	(t) => [
+		index('playlist_vote_playlist_idx').on(t.playlistId),
+		index('playlist_vote_game_idx').on(t.gameId)
+	]
+);
+
 /** A big screen. Shows a pairing code until the host pairs it with a game. */
 export const tvScreen = pgTable(
 	'tv_screen',
@@ -360,7 +387,8 @@ export const locationRelations = relations(location, ({ one, many }) => ({
 
 export const playlistRelations = relations(playlist, ({ many }) => ({
 	items: many(playlistItem),
-	games: many(game)
+	games: many(game),
+	votes: many(playlistVote)
 }));
 
 export const playlistItemRelations = relations(playlistItem, ({ one }) => ({
@@ -391,6 +419,12 @@ export const guessRelations = relations(guess, ({ one }) => ({
 	player: one(player, { fields: [guess.playerId], references: [player.id] })
 }));
 
+export const playlistVoteRelations = relations(playlistVote, ({ one }) => ({
+	playlist: one(playlist, { fields: [playlistVote.playlistId], references: [playlist.id] }),
+	game: one(game, { fields: [playlistVote.gameId], references: [game.id] }),
+	player: one(player, { fields: [playlistVote.playerId], references: [player.id] })
+}));
+
 export const tvScreenRelations = relations(tvScreen, ({ one }) => ({
 	game: one(game, { fields: [tvScreen.gameId], references: [game.id] })
 }));
@@ -415,5 +449,7 @@ export type Player = typeof player.$inferSelect;
 export type NewPlayer = typeof player.$inferInsert;
 export type Guess = typeof guess.$inferSelect;
 export type NewGuess = typeof guess.$inferInsert;
+export type PlaylistVote = typeof playlistVote.$inferSelect;
+export type NewPlaylistVote = typeof playlistVote.$inferInsert;
 export type TvScreen = typeof tvScreen.$inferSelect;
 export type NewTvScreen = typeof tvScreen.$inferInsert;

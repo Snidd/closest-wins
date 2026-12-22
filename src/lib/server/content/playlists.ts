@@ -16,6 +16,9 @@ export type PlaylistSummary = Playlist & {
 	locationCount: number;
 	/** Locations in the playlist missing a language in name, clue text or fact. */
 	missingTranslationCount: number;
+	/** Thumbs up / down given by players after games with this playlist. */
+	upVotes: number;
+	downVotes: number;
 };
 
 export type PlaylistWithItems = Playlist & {
@@ -40,14 +43,18 @@ export async function listPlaylists(): Promise<PlaylistSummary[]> {
 		.select({
 			playlist,
 			locationCount: sql<number>`(select count(*)::int from playlist_item pi where pi.playlist_id = "playlist"."id")`,
-			missingTranslationCount: sql<number>`(select count(*)::int from playlist_item pi join location l on l.id = pi.location_id where pi.playlist_id = "playlist"."id" and (${LOCATION_HAS_GAP}))`
+			missingTranslationCount: sql<number>`(select count(*)::int from playlist_item pi join location l on l.id = pi.location_id where pi.playlist_id = "playlist"."id" and (${LOCATION_HAS_GAP}))`,
+			upVotes: sql<number>`(select count(*)::int from playlist_vote pv where pv.playlist_id = "playlist"."id" and pv.up)`,
+			downVotes: sql<number>`(select count(*)::int from playlist_vote pv where pv.playlist_id = "playlist"."id" and not pv.up)`
 		})
 		.from(playlist)
 		.orderBy(desc(playlist.updatedAt), playlist.id);
 	return rows.map((r) => ({
 		...r.playlist,
 		locationCount: Number(r.locationCount),
-		missingTranslationCount: Number(r.missingTranslationCount)
+		missingTranslationCount: Number(r.missingTranslationCount),
+		upVotes: Number(r.upVotes),
+		downVotes: Number(r.downVotes)
 	}));
 }
 
@@ -109,7 +116,7 @@ export async function updatePlaylist(patch: PlaylistPatch): Promise<Playlist> {
 	});
 }
 
-/** Games keep their rounds; `game.playlist_id` becomes null. */
+/** Games keep their rounds; `game.playlist_id` becomes null. The playlist's votes are deleted. */
 export async function deletePlaylist(id: string): Promise<void> {
 	if (!isUuid(id)) throw new ContentError('NOT_FOUND', 'Playlist not found');
 	const deleted = await db.delete(playlist).where(eq(playlist.id, id)).returning({ id: playlist.id });
